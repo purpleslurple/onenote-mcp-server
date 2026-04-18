@@ -20,6 +20,10 @@ Unlike other OneNote MCP servers, this one:
 - ✅ **Production ready** - proper error handling and logging
 - ✅ **Easy setup** - detailed instructions for non-technical users
 
+## 🤖 Authorship of this PR
+
+The pagination fix in this PR was written **entirely by Claude (Anthropic's AI)** to achieve a specified outcome (eliminate silent truncation at ~100 records on OneNote collection endpoints). There was **no human developer input and no human design review** on the implementation — a human operator drove the goal, Claude produced the code. It has been smoke-tested against a real OneDrive-for-Business notebook with >200 pages in a single section (all pages returned, versus 100 on the unpatched server), and `python3 -m py_compile` passes, but the code has not been line-reviewed by a human engineer. Reviewers are encouraged to read carefully before merging.
+
 ## 🚀 Quick Start
 
 ### Prerequisites
