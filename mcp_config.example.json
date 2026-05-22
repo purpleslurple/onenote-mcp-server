@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "onenote": {
+      "command": "/Users/fcagalj/SOFT_DEV/TOOLS/onenote-mcp-server/.venv/bin/python",
+      "args": [
+        "/Users/fcagalj/SOFT_DEV/TOOLS/onenote-mcp-server/onenote_mcp_server.py"
+      ],
+      "env": {
+        "AZURE_CLIENT_ID": "YOUR_AZURE_CLIENT_ID_HERE",
+        "ONENOTE_CACHE_TOKENS": "true",
+        "ONENOTE_TOKEN_CACHE_FILE": "/Users/fcagalj/SOFT_DEV/PROJECTS/BlockIncrement/personal-assistant/secrets/onenote/tokens.json",
+        "ONENOTE_ENABLE_WRITE": "false"
+      }
+    }
+  }
+}

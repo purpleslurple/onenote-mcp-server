@@ -8,7 +8,8 @@
       ],
       "env": {
         "AZURE_CLIENT_ID": "YOUR_AZURE_CLIENT_ID_HERE",
-        "ONENOTE_CACHE_TOKENS": "true"
+        "ONENOTE_CACHE_TOKENS": "true",
+        "ONENOTE_ENABLE_WRITE": "false"
       }
     }
   }
