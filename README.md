@@ -5,7 +5,8 @@ A complete, robust Model Context Protocol (MCP) server for Microsoft OneNote int
 ## 🎯 What This Does
 
 Transform your OneNote notebooks into an AI-accessible knowledge base:
-- **List all your notebooks, sections, and pages**
+- **List all your notebooks, section groups, sections, and pages**
+- **Navigate and create section groups** (including nested section groups)
 - **Read page content** for analysis and search
 - **Natural language queries** like "Show me my DevOps notes" or "Find pages about project planning"
 - **Secure OAuth authentication** with Microsoft Graph API
@@ -64,6 +65,7 @@ Still in your Azure app:
 2. Select **Microsoft Graph** → **Delegated permissions**
 3. Add these permissions:
    - `Notes.Read` - Read OneNote notebooks
+   - `Notes.Read.All` - Read-only; required for navigating into section groups (see note below)
    - `Notes.ReadWrite` - Create/modify OneNote content (optional but recommended)
    - `User.Read` - Read user profile
 4. Click **Grant admin consent** (the button at the top)
@@ -164,9 +166,41 @@ Once authenticated, try these commands in Claude Desktop:
 ```
 List my OneNote notebooks
 Show me sections in my Work notebook  
+List the section groups in my Work notebook
+Show me the sections inside my "2024 Projects" section group
+Create a section group called "Archive" in my Work notebook
 What pages are in my Ideas section?
 Read the content of my "Project Plan" page
 ```
+
+### Section groups
+
+OneNote notebooks can organize sections into **section groups**, which may also be
+nested inside one another. The relevant tools:
+
+- `list_section_groups(notebook_id=..., section_group_id=...)` — pass a notebook to
+  list its top-level section groups, or a section group to list the ones nested in it.
+- `list_sections(notebook_id=..., section_group_id=...)` — pass a section group to
+  list the sections it contains. Listing a notebook only returns its top-level
+  sections, not those inside section groups.
+- `create_section_group(name, notebook_id=... | section_group_id=...)` — create a
+  section group in a notebook or nested in another section group.
+- `create_section(name, notebook_id=... | section_group_id=...)` — create a section
+  directly inside a section group.
+
+Each of these takes **exactly one** of `notebook_id` or `section_group_id`.
+
+**Scope note:** Microsoft Graph enforces `Notes.Read.All` (read-only) on the
+section-group child-navigation endpoints (e.g. `/me/onenote/sectionGroups/{id}/sections`).
+The plain `Notes.Read` scope is rejected there with HTTP 403 on work/school
+tenants, which surfaces as a misleading "OAuth token" / authentication error even
+though the token is valid. Add `Notes.Read.All` in the Azure portal, grant
+consent, then clear the token cache and re-authenticate. Notebook-level calls
+(including `list_section_groups(notebook_id=…)`) work without it.
+
+Creating a section or section group *inside* a section group additionally
+requires `Notes.ReadWrite.All`; creating at the notebook level only needs
+`Notes.ReadWrite`.
 
 ## 🛠 Troubleshooting
 
