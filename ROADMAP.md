@@ -4,6 +4,7 @@ This document outlines planned features and improvements for the OneNote MCP Ser
 
 ## 🎯 Current Status (v1.0)
 - ✅ Complete CRUD operations (create, read, update notebooks/sections/pages)
+- ✅ Section group support (list/create, including nested section groups)
 - ✅ Secure token persistence with configurable caching
 - ✅ Robust authentication with automatic token refresh
 - ✅ Comprehensive error handling and debugging

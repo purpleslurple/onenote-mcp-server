@@ -28,6 +28,10 @@ mcp = FastMCP("OneNote MCP Server")
 GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
 SCOPES = [
     "https://graph.microsoft.com/Notes.Read",
+    # Notes.Read.All (read-only) is required by Graph for the section-group
+    # child-navigation endpoints, e.g. /me/onenote/sectionGroups/{id}/sections.
+    # The plain Notes.Read scope is rejected there on work/school tenants.
+    "https://graph.microsoft.com/Notes.Read.All",
     "https://graph.microsoft.com/Notes.ReadWrite",
     "https://graph.microsoft.com/User.Read"
 ]
@@ -456,19 +460,33 @@ async def list_notebooks() -> str:
         return f"Error listing notebooks: {str(e)}"
 
 @mcp.tool()
-async def list_sections(notebook_id: str) -> str:
+async def list_sections(notebook_id: str = None, section_group_id: str = None) -> str:
     """
-    List sections in a specific notebook.
-    
+    List sections in a specific notebook or section group.
+
+    Provide exactly one of notebook_id or section_group_id. When notebook_id is
+    given, only sections at the top level of the notebook are returned (sections
+    nested inside section groups are not); use list_section_groups to navigate
+    into section groups.
+
     Args:
         notebook_id: ID of the notebook to list sections from
-    
+        section_group_id: ID of the section group to list sections from
+
     Returns:
         JSON string containing section information
     """
     try:
-        sections = await make_graph_request(f"/me/onenote/notebooks/{notebook_id}/sections")
-        
+        if bool(notebook_id) == bool(section_group_id):
+            return "Error listing sections: provide exactly one of notebook_id or section_group_id"
+
+        if section_group_id:
+            endpoint = f"/me/onenote/sectionGroups/{section_group_id}/sections"
+        else:
+            endpoint = f"/me/onenote/notebooks/{notebook_id}/sections"
+
+        sections = await make_graph_request(endpoint)
+
         result = []
         for section in sections.get("value", []):
             result.append({
@@ -477,11 +495,53 @@ async def list_sections(notebook_id: str) -> str:
                 "created": section.get("createdDateTime"),
                 "modified": section.get("lastModifiedDateTime")
             })
-        
+
         return json.dumps(result, indent=2)
-    
+
     except Exception as e:
         return f"Error listing sections: {str(e)}"
+
+@mcp.tool()
+async def list_section_groups(notebook_id: str = None, section_group_id: str = None) -> str:
+    """
+    List section groups in a notebook or nested within another section group.
+
+    Provide exactly one of notebook_id or section_group_id. Pass section_group_id
+    to discover section groups nested inside another section group.
+
+    Args:
+        notebook_id: ID of the notebook to list section groups from
+        section_group_id: ID of the parent section group to list nested section groups from
+
+    Returns:
+        JSON string containing section group information
+    """
+    try:
+        if bool(notebook_id) == bool(section_group_id):
+            return "Error listing section groups: provide exactly one of notebook_id or section_group_id"
+
+        if section_group_id:
+            endpoint = f"/me/onenote/sectionGroups/{section_group_id}/sectionGroups"
+        else:
+            endpoint = f"/me/onenote/notebooks/{notebook_id}/sectionGroups"
+
+        section_groups = await make_graph_request(endpoint)
+
+        result = []
+        for group in section_groups.get("value", []):
+            result.append({
+                "id": group.get("id"),
+                "name": group.get("displayName"),
+                "created": group.get("createdDateTime"),
+                "modified": group.get("lastModifiedDateTime"),
+                "sections_url": group.get("sectionsUrl"),
+                "section_groups_url": group.get("sectionGroupsUrl")
+            })
+
+        return json.dumps(result, indent=2)
+
+    except Exception as e:
+        return f"Error listing section groups: {str(e)}"
 
 @mcp.tool()
 async def list_pages(section_id: str) -> str:
@@ -606,26 +666,37 @@ async def create_notebook(name: str, description: str = None) -> str:
         return f"Error creating notebook: {str(e)}"
 
 @mcp.tool()
-async def create_section(notebook_id: str, name: str) -> str:
+async def create_section(notebook_id: str = None, name: str = None, section_group_id: str = None) -> str:
     """
-    Create a new section in a OneNote notebook.
-    
+    Create a new section in a OneNote notebook or section group.
+
+    Provide exactly one of notebook_id or section_group_id as the parent.
+    Note: creating inside a section group requires the Notes.ReadWrite.All
+    scope; with only Notes.ReadWrite, Graph rejects that path with HTTP 403.
+
     Args:
         notebook_id: ID of the notebook to create the section in
         name: Name of the new section
-    
+        section_group_id: ID of the section group to create the section in
+
     Returns:
         JSON string with the created section information
     """
     try:
+        if not name:
+            return "Error creating section: name is required"
+        if bool(notebook_id) == bool(section_group_id):
+            return "Error creating section: provide exactly one of notebook_id or section_group_id"
+
+        if section_group_id:
+            endpoint = f"/me/onenote/sectionGroups/{section_group_id}/sections"
+        else:
+            endpoint = f"/me/onenote/notebooks/{notebook_id}/sections"
+
         data = {"displayName": name}
-        
-        section = await make_graph_request(
-            f"/me/onenote/notebooks/{notebook_id}/sections", 
-            method="POST", 
-            data=data
-        )
-        
+
+        section = await make_graph_request(endpoint, method="POST", data=data)
+
         result = {
             "status": "success",
             "message": f"Section '{name}' created successfully",
@@ -635,11 +706,56 @@ async def create_section(notebook_id: str, name: str) -> str:
                 "created": section.get("createdDateTime")
             }
         }
-        
+
         return json.dumps(result, indent=2)
-    
+
     except Exception as e:
         return f"Error creating section: {str(e)}"
+
+@mcp.tool()
+async def create_section_group(name: str, notebook_id: str = None, section_group_id: str = None) -> str:
+    """
+    Create a new section group in a OneNote notebook or nested in another section group.
+
+    Provide exactly one of notebook_id or section_group_id as the parent.
+    Note: nesting inside a section group requires the Notes.ReadWrite.All
+    scope; with only Notes.ReadWrite, Graph rejects that path with HTTP 403.
+
+    Args:
+        name: Name of the new section group
+        notebook_id: ID of the notebook to create the section group in
+        section_group_id: ID of the parent section group to nest the new section group in
+
+    Returns:
+        JSON string with the created section group information
+    """
+    try:
+        if bool(notebook_id) == bool(section_group_id):
+            return "Error creating section group: provide exactly one of notebook_id or section_group_id"
+
+        if section_group_id:
+            endpoint = f"/me/onenote/sectionGroups/{section_group_id}/sectionGroups"
+        else:
+            endpoint = f"/me/onenote/notebooks/{notebook_id}/sectionGroups"
+
+        data = {"displayName": name}
+
+        group = await make_graph_request(endpoint, method="POST", data=data)
+
+        result = {
+            "status": "success",
+            "message": f"Section group '{name}' created successfully",
+            "section_group": {
+                "id": group.get("id"),
+                "name": group.get("displayName"),
+                "created": group.get("createdDateTime")
+            }
+        }
+
+        return json.dumps(result, indent=2)
+
+    except Exception as e:
+        return f"Error creating section group: {str(e)}"
 
 @mcp.tool()
 async def create_page(section_id: str, title: str, content_html: str = None) -> str:
